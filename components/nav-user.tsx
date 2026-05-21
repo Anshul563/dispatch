@@ -99,7 +99,7 @@ export function NavUser({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem 
+              <DropdownMenuItem
                 onClick={() => router.push("/dashboard/profile")}
                 className="gap-2 p-2 cursor-pointer"
               >
@@ -108,9 +108,9 @@ export function NavUser({
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem 
+            <DropdownMenuItem
               onClick={handleLogout}
-              className="gap-2 p-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700 cursor-pointer dark:text-rose-400 dark:hover:bg-rose-950/30 dark:hover:text-rose-300"
+              className="gap-2 p-2 text-destructive hover:bg-destructive/10 cursor-pointer"
             >
               <LogOutIcon className="size-4" />
               Log out

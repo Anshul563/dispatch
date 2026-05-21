@@ -4,20 +4,22 @@ import * as React from "react"
 import { LayoutDashboard, Sliders, Lock, CheckCircle2, CreditCard, ShieldAlert, UserCircle, Users } from "lucide-react"
 import { NavMain } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
-import { TeamSwitcher } from "@/components/team-switcher"
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar"
+import { Building2 } from "lucide-react"
 
 interface OrganizationItem {
   id: string
   name: string
   slug: string
-  logoUrl?: string | null
 }
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
@@ -31,6 +33,8 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 }
 
 export function AppSidebar({ user, activeOrgId, organizations, ...props }: AppSidebarProps) {
+  const activeOrg = organizations.find((o) => o.id === activeOrgId) || organizations[0]
+
   const navMain = [
     {
       title: "Overview",
@@ -77,7 +81,19 @@ export function AppSidebar({ user, activeOrgId, organizations, ...props }: AppSi
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="border-b border-sidebar-border p-4">
-        <TeamSwitcher organizations={organizations} activeOrgId={activeOrgId} />
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg">
+              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                <Building2 className="size-4" />
+              </div>
+              <div className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-semibold">{activeOrg?.name || "Workspace"}</span>
+                <span className="truncate text-xs text-muted-foreground">Workspace</span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
       <SidebarContent className="px-2 py-4">
         <NavMain items={navMain} />

@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import {
   User,
   Monitor,
@@ -43,17 +45,17 @@ export default function ProfilePage() {
   const { data: session, isPending } = authClient.useSession();
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 p-6 text-zinc-100">
+    <div className="mx-auto max-w-4xl space-y-8 p-6">
       <div className="space-y-1">
         <h1 className="text-3xl font-bold tracking-tight">Profile & Security</h1>
-        <p className="text-sm text-zinc-400">Manage your personal account settings, active devices, and two-factor authentication.</p>
+        <p className="text-sm text-muted-foreground">Manage your personal account settings, active devices, and two-factor authentication.</p>
       </div>
 
       {isPending ? (
-        <div className="flex h-64 items-center justify-center text-zinc-500">Loading session data...</div>
+        <div className="flex h-64 items-center justify-center text-muted-foreground">Loading session data...</div>
       ) : (
         <Tabs defaultValue="profile" className="w-full space-y-6">
-          <TabsList className="bg-zinc-950/60 border border-border/50 p-1 w-full max-w-md grid grid-cols-3 rounded-lg">
+          <TabsList className="bg-muted p-1 w-full max-w-md grid grid-cols-3">
             <TabsTrigger value="profile" className="flex items-center gap-2 text-sm">
               <User className="h-4 w-4" /> Profile
             </TabsTrigger>
@@ -82,8 +84,6 @@ export default function ProfilePage() {
   );
 }
 
-// ==================== PROFILE TAB ====================
-
 function ProfileTab({ session }: { session: object | null | undefined }) {
   const user = (session as any)?.user || {};
   const [name, setName] = useState(user?.name || "");
@@ -105,14 +105,8 @@ function ProfileTab({ session }: { session: object | null | undefined }) {
     setErrorMessage("");
 
     try {
-      const { error } = await authClient.updateUser({
-        name,
-      });
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
+      const { error } = await authClient.updateUser({ name });
+      if (error) throw new Error(error.message);
       setSuccessMessage("Profile updated successfully!");
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Failed to update profile.");
@@ -145,11 +139,7 @@ function ProfileTab({ session }: { session: object | null | undefined }) {
         newPassword,
         revokeOtherSessions: true,
       });
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
+      if (error) throw new Error(error.message);
       setSuccessMessage("Password changed successfully! All other sessions have been revoked.");
       setCurrentPassword("");
       setNewPassword("");
@@ -162,46 +152,43 @@ function ProfileTab({ session }: { session: object | null | undefined }) {
   };
 
   const initials = user?.name
-    ? user.name
-        .split(" ")
-        .map((n: string) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2)
+    ? user.name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)
     : "US";
 
   return (
     <div className="space-y-6">
-      <Card className="border-border/40 bg-card/25 backdrop-blur-md">
+      <Card>
         <CardHeader>
           <CardTitle className="text-xl">Personal Information</CardTitle>
-          <CardDescription className="text-zinc-400">Update your display name and avatar.</CardDescription>
+          <CardDescription>Update your display name and avatar.</CardDescription>
         </CardHeader>
         <CardContent>
           {successMessage && (
-            <div className="mb-6 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-400">
-              <CheckCircle2 className="h-4 w-4" /> {successMessage}
-            </div>
+            <Alert className="mb-6 border-success/30 bg-success/10 text-success">
+              <CheckCircle2 className="h-4 w-4" />
+              <AlertDescription>{successMessage}</AlertDescription>
+            </Alert>
           )}
           {errorMessage && (
-            <div className="mb-6 flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
-              <AlertTriangle className="h-4 w-4" /> {errorMessage}
-            </div>
+            <Alert variant="destructive" className="mb-6">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
           )}
 
           <div className="flex items-center gap-4 mb-6">
             <div className="relative group">
-              <Avatar className="h-16 w-16 rounded-lg">
+              <Avatar className="h-16 w-16">
                 {image && <AvatarImage src={image} alt={user.name} />}
-                <AvatarFallback className="rounded-lg text-lg">{initials}</AvatarFallback>
+                <AvatarFallback className="text-lg">{initials}</AvatarFallback>
               </Avatar>
-              <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                <Camera className="h-5 w-5 text-white" />
+              <div className="absolute inset-0 flex items-center justify-center bg-background/80 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                <Camera className="h-5 w-5" />
               </div>
             </div>
             <div>
-              <p className="font-semibold text-zinc-100">{user?.name}</p>
-              <p className="text-sm text-zinc-400">{user?.email}</p>
+              <p className="font-semibold">{user?.name}</p>
+              <p className="text-sm text-muted-foreground">{user?.email}</p>
             </div>
           </div>
 
@@ -222,100 +209,56 @@ function ProfileTab({ session }: { session: object | null | undefined }) {
                 setUploading(false);
               }}
               appearance={{
-                button: "ut-ready:bg-zinc-800 ut-ready:hover:bg-zinc-700 ut-ready:text-zinc-200 text-xs font-medium px-3 py-2 rounded-lg border border-zinc-700",
+                button: "ut-ready:bg-muted ut-ready:hover:bg-muted/80 ut-ready:text-foreground text-xs font-medium px-3 py-2 border border-border",
                 allowedContent: "hidden",
                 container: "w-full",
               }}
             />
-            {uploading && <p className="text-xs text-zinc-500 mt-2">Uploading...</p>}
+            {uploading && <p className="text-xs text-muted-foreground mt-2">Uploading...</p>}
           </div>
 
           <form onSubmit={handleUpdateProfile} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="display-name" className="text-zinc-300">Display Name</Label>
-              <Input
-                id="display-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="border-border bg-zinc-950/30"
-              />
+              <Label htmlFor="display-name">Display Name</Label>
+              <Input id="display-name" type="text" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="email-display" className="text-zinc-300">Email</Label>
-              <Input
-                id="email-display"
-                type="email"
-                value={email}
-                disabled
-                className="border-border bg-zinc-950/30 opacity-60 cursor-not-allowed"
-              />
-              <p className="text-xs text-zinc-500">Email cannot be changed. Contact an administrator if needed.</p>
+              <Label htmlFor="email-display">Email</Label>
+              <Input id="email-display" type="email" value={email} disabled className="opacity-60 cursor-not-allowed" />
+              <p className="text-xs text-muted-foreground">Email cannot be changed. Contact an administrator if needed.</p>
             </div>
-
-            <Button type="submit" disabled={loading} className="bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button type="submit" disabled={loading}>
               {loading ? "Saving..." : "Save Changes"}
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      <Card className="border-border/40 bg-card/25 backdrop-blur-md">
+      <Card>
         <CardHeader>
           <CardTitle className="text-xl">Change Password</CardTitle>
-          <CardDescription className="text-zinc-400">Update your password. This will revoke all other active sessions.</CardDescription>
+          <CardDescription>Update your password. This will revoke all other active sessions.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleChangePassword} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="current-password" className="text-zinc-300">Current Password</Label>
+              <Label htmlFor="current-password">Current Password</Label>
               <div className="relative">
-                <Input
-                  id="current-password"
-                  type={showPassword ? "text" : "password"}
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="border-border bg-zinc-950/30 pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200"
-                >
+                <Input id="current-password" type={showPassword ? "text" : "password"} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="pr-10" required />
+                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="new-password" className="text-zinc-300">New Password</Label>
-              <Input
-                id="new-password"
-                type={showPassword ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="border-border bg-zinc-950/30"
-                required
-                minLength={8}
-              />
+              <Label htmlFor="new-password">New Password</Label>
+              <Input id="new-password" type={showPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} />
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="confirm-password" className="text-zinc-300">Confirm New Password</Label>
-              <Input
-                id="confirm-password"
-                type={showPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="border-border bg-zinc-950/30"
-                required
-                minLength={8}
-              />
+              <Label htmlFor="confirm-password">Confirm New Password</Label>
+              <Input id="confirm-password" type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} />
             </div>
-
-            <Button type="submit" disabled={loading} className="bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button type="submit" disabled={loading}>
               <KeyRound className="mr-2 h-4 w-4" /> {loading ? "Updating..." : "Change Password"}
             </Button>
           </form>
@@ -325,8 +268,6 @@ function ProfileTab({ session }: { session: object | null | undefined }) {
   );
 }
 
-// ==================== DEVICES TAB ====================
-
 function DevicesTab() {
   const [sessions, setSessions] = useState<SessionData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -335,7 +276,6 @@ function DevicesTab() {
 
   React.useEffect(() => {
     let cancelled = false;
-
     async function fetchSessions() {
       try {
         const { data, error } = await authClient.listSessions();
@@ -347,7 +287,6 @@ function DevicesTab() {
         if (!cancelled) setLoading(false);
       }
     }
-
     fetchSessions();
     return () => { cancelled = true; };
   }, []);
@@ -355,11 +294,9 @@ function DevicesTab() {
   const handleRevokeSession = async (token: string) => {
     setRevoking(token);
     setSuccessMessage("");
-
     try {
       const { error } = await authClient.revokeSession({ token });
       if (error) throw new Error(error.message);
-
       setSuccessMessage("Session revoked successfully.");
       setSessions((prev) => prev.filter((s) => s.token !== token));
     } catch (err) {
@@ -372,11 +309,9 @@ function DevicesTab() {
   const handleRevokeAllOther = async () => {
     setLoading(true);
     setSuccessMessage("");
-
     try {
       const { error } = await authClient.revokeOtherSessions();
       if (error) throw new Error(error.message);
-
       setSuccessMessage("All other sessions have been revoked.");
       const { data } = await authClient.listSessions();
       setSessions(data || []);
@@ -388,12 +323,10 @@ function DevicesTab() {
   };
 
   const getDeviceIcon = (userAgent?: string | null) => {
-    if (!userAgent) return <Monitor className="h-5 w-5 text-zinc-400" />;
+    if (!userAgent) return <Monitor className="h-5 w-5 text-muted-foreground" />;
     const ua = userAgent.toLowerCase();
-    if (/mobile|android|iphone|ipad|ipod/i.test(ua)) {
-      return <Smartphone className="h-5 w-5 text-zinc-400" />;
-    }
-    return <Monitor className="h-5 w-5 text-zinc-400" />;
+    if (/mobile|android|iphone|ipad|ipod/i.test(ua)) return <Smartphone className="h-5 w-5 text-muted-foreground" />;
+    return <Monitor className="h-5 w-5 text-muted-foreground" />;
   };
 
   const getDeviceName = (userAgent?: string | null) => {
@@ -420,73 +353,52 @@ function DevicesTab() {
 
   if (loading) {
     return (
-      <Card className="border-border/40 bg-card/25 backdrop-blur-md">
-        <CardContent className="flex h-48 items-center justify-center text-zinc-500">
-          Loading devices...
-        </CardContent>
+      <Card>
+        <CardContent className="flex h-48 items-center justify-center text-muted-foreground">Loading devices...</CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className="border-border/40 bg-card/25 backdrop-blur-md">
+    <Card>
       <CardHeader className="flex flex-row items-start justify-between">
         <div>
           <CardTitle className="text-xl">Logged-in Devices</CardTitle>
-          <CardDescription className="text-zinc-400">
-            Manage active sessions across your devices. Revoke any session you don&apos;t recognize.
-          </CardDescription>
+          <CardDescription>Manage active sessions across your devices. Revoke any session you don&apos;t recognize.</CardDescription>
         </div>
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={handleRevokeAllOther}
-          disabled={sessions.length <= 1}
-          className="text-xs"
-        >
+        <Button variant="destructive" size="sm" onClick={handleRevokeAllOther} disabled={sessions.length <= 1} className="text-xs">
           <LogOut className="mr-2 h-3 w-3" /> Revoke Others
         </Button>
       </CardHeader>
       <CardContent>
         {successMessage && (
-          <div className="mb-6 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-400">
-            <CheckCircle2 className="h-4 w-4" /> {successMessage}
-          </div>
+          <Alert className="mb-6 border-success/30 bg-success/10 text-success">
+            <CheckCircle2 className="h-4 w-4" />
+            <AlertDescription>{successMessage}</AlertDescription>
+          </Alert>
         )}
-
         <div className="space-y-3">
           {sessions.length === 0 ? (
-            <p className="text-center text-zinc-500 py-8">No active sessions found.</p>
+            <p className="text-center text-muted-foreground py-8">No active sessions found.</p>
           ) : (
             sessions.map((s) => (
-              <div
-                key={s.token}
-                className="flex items-center justify-between rounded-lg border border-border/30 bg-zinc-950/30 p-4"
-              >
+              <div key={s.token} className="flex items-center justify-between rounded-lg border bg-muted p-4">
                 <div className="flex items-center gap-3">
                   {getDeviceIcon(s.userAgent)}
                   <div>
-                    <p className="font-medium text-zinc-100 flex items-center gap-2">
+                    <p className="font-medium flex items-center gap-2">
                       {getDeviceName(s.userAgent)} — {getOSName(s.userAgent)}
                       {s.isCurrent && (
-                        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-emerald-400">
-                          Current
-                        </span>
+                        <Badge className="bg-success/15 text-success hover:bg-success/20">Current</Badge>
                       )}
                     </p>
-                    <p className="text-xs text-zinc-500 mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       {s.ipAddress || "Unknown IP"} · Signed in {new Date(s.createdAt).toLocaleDateString()}
                     </p>
                   </div>
                 </div>
                 {!s.isCurrent && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleRevokeSession(s.token)}
-                    disabled={revoking === s.token}
-                    className="text-zinc-400 hover:text-red-400 hover:bg-red-500/10 text-xs"
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => handleRevokeSession(s.token)} disabled={revoking === s.token} className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 text-xs">
                     {revoking === s.token ? "Revoking..." : "Revoke"}
                   </Button>
                 )}
@@ -499,21 +411,17 @@ function DevicesTab() {
   );
 }
 
-// ==================== SECURITY TAB ====================
-
 function SecurityTab({ session }: { session: object | null | undefined }) {
   const user = (session as any)?.user || {};
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(user?.twoFactorEnabled || false);
   const [totpURI, setTotpURI] = useState<string | null>(null);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [showBackupCodes, setShowBackupCodes] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
-
   const [verificationCode, setVerificationCode] = useState("");
   const [showVerification, setShowVerification] = useState(false);
 
@@ -525,16 +433,9 @@ function SecurityTab({ session }: { session: object | null | undefined }) {
     setTotpURI(null);
     setBackupCodes([]);
     setShowVerification(false);
-
     try {
-      const { data, error } = await authClient.twoFactor.enable({
-        password,
-      });
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
+      const { data, error } = await authClient.twoFactor.enable({ password });
+      if (error) throw new Error(error.message);
       if (data?.totpURI) {
         setTotpURI(data.totpURI);
         setBackupCodes(data.backupCodes || []);
@@ -551,17 +452,9 @@ function SecurityTab({ session }: { session: object | null | undefined }) {
     e.preventDefault();
     setLoading(true);
     setErrorMessage("");
-
     try {
-      const { error } = await authClient.twoFactor.verifyTotp({
-        code: verificationCode.trim(),
-        trustDevice: true,
-      });
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
+      const { error } = await authClient.twoFactor.verifyTotp({ code: verificationCode.trim(), trustDevice: true });
+      if (error) throw new Error(error.message);
       setTwoFactorEnabled(true);
       setShowVerification(false);
       setTotpURI(null);
@@ -578,16 +471,9 @@ function SecurityTab({ session }: { session: object | null | undefined }) {
     setLoading(true);
     setSuccessMessage("");
     setErrorMessage("");
-
     try {
-      const { error } = await authClient.twoFactor.disable({
-        password,
-      });
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
+      const { error } = await authClient.twoFactor.disable({ password });
+      if (error) throw new Error(error.message);
       setTwoFactorEnabled(false);
       setTotpURI(null);
       setBackupCodes([]);
@@ -618,161 +504,101 @@ function SecurityTab({ session }: { session: object | null | undefined }) {
 
   return (
     <div className="space-y-6">
-      <Card className="border-border/40 bg-card/25 backdrop-blur-md">
+      <Card>
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
             <Shield className="h-5 w-5" /> Two-Factor Authentication
           </CardTitle>
-          <CardDescription className="text-zinc-400">
-            Add an extra layer of security by requiring a code from your authenticator app.
-          </CardDescription>
+          <CardDescription>Add an extra layer of security by requiring a code from your authenticator app.</CardDescription>
         </CardHeader>
         <CardContent>
           {successMessage && (
-            <div className="mb-6 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-400">
-              <CheckCircle2 className="h-4 w-4" /> {successMessage}
-            </div>
+            <Alert className="mb-6 border-success/30 bg-success/10 text-success">
+              <CheckCircle2 className="h-4 w-4" />
+              <AlertDescription>{successMessage}</AlertDescription>
+            </Alert>
           )}
           {errorMessage && (
-            <div className="mb-6 flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
-              <AlertTriangle className="h-4 w-4" /> {errorMessage}
-            </div>
+            <Alert variant="destructive" className="mb-6">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
           )}
 
-          {/* Status Banner */}
-          <div className={`mb-6 rounded-lg border p-4 ${
-            twoFactorEnabled
-              ? "border-emerald-500/20 bg-emerald-500/10"
-              : "border-yellow-500/20 bg-yellow-500/10"
-          }`}>
-            <div className="flex items-center gap-3">
-              {twoFactorEnabled ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-              ) : (
-                <AlertTriangle className="h-5 w-5 text-yellow-400" />
-              )}
-              <div>
-                <p className={`font-medium ${twoFactorEnabled ? "text-emerald-400" : "text-yellow-400"}`}>
-                  {twoFactorEnabled ? "2FA is Enabled" : "2FA is Not Enabled"}
-                </p>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  {twoFactorEnabled
-                    ? "Your account is protected with an authenticator app."
-                    : "Enable 2FA to protect your account from unauthorized access."}
-                </p>
-              </div>
-            </div>
-          </div>
+          <Alert className={`mb-6 ${twoFactorEnabled ? "border-success/30 bg-success/10" : "border-warning/30 bg-warning/10"}`}>
+            {twoFactorEnabled ? <CheckCircle2 className="h-5 w-5 text-success" /> : <AlertTriangle className="h-5 w-5 text-warning" />}
+            <AlertDescription>
+              <p className={`font-medium ${twoFactorEnabled ? "text-success" : "text-warning"}`}>
+                {twoFactorEnabled ? "2FA is Enabled" : "2FA is Not Enabled"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {twoFactorEnabled ? "Your account is protected with an authenticator app." : "Enable 2FA to protect your account from unauthorized access."}
+              </p>
+            </AlertDescription>
+          </Alert>
 
-          {/* Enable 2FA Form */}
           {!twoFactorEnabled && !totpURI && (
             <form onSubmit={handleEnable2FA} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="2fa-password" className="text-zinc-300">Confirm Your Password</Label>
-                <Input
-                  id="2fa-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="border-border bg-zinc-950/30"
-                  required
-                  placeholder="Enter your current password"
-                />
+                <Label htmlFor="2fa-password">Confirm Your Password</Label>
+                <Input id="2fa-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="Enter your current password" />
               </div>
-
-              <Button type="submit" disabled={loading} className="bg-primary text-primary-foreground hover:bg-primary/90">
+              <Button type="submit" disabled={loading}>
                 <QrCode className="mr-2 h-4 w-4" /> {loading ? "Generating..." : "Enable 2FA"}
               </Button>
             </form>
           )}
 
-          {/* QR Code + Verification */}
           {totpURI && !twoFactorEnabled && (
             <div className="space-y-6">
-              <div className="flex flex-col items-center gap-4 p-6 rounded-lg border border-border/30 bg-zinc-950/30">
-                <p className="text-sm text-zinc-300 font-medium">Scan this QR code with your authenticator app</p>
-                <div className="bg-white p-3 rounded-lg">
+              <div className="flex flex-col items-center gap-4 p-6 rounded-lg border bg-muted">
+                <p className="text-sm font-medium">Scan this QR code with your authenticator app</p>
+                <div className="bg-background p-3">
                   <QRCode value={totpURI} size={200} />
                 </div>
-                <p className="text-xs text-zinc-500">Apps like Google Authenticator, Authy, or 1Password</p>
+                <p className="text-xs text-muted-foreground">Apps like Google Authenticator, Authy, or 1Password</p>
               </div>
 
-              {/* Backup Codes */}
               {backupCodes.length > 0 && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Label className="text-zinc-300">Backup Codes</Label>
+                    <Label>Backup Codes</Label>
                     <div className="flex gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleCopyBackupCodes}
-                        className="text-xs text-zinc-400 hover:text-zinc-200"
-                      >
+                      <Button variant="ghost" size="sm" onClick={handleCopyBackupCodes} className="text-xs text-muted-foreground hover:text-foreground">
                         {copiedCode ? <CheckCircle2 className="mr-1 h-3 w-3" /> : <Copy className="mr-1 h-3 w-3" />}
                         {copiedCode ? "Copied" : "Copy"}
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleDownloadBackupCodes}
-                        className="text-xs text-zinc-400 hover:text-zinc-200"
-                      >
+                      <Button variant="ghost" size="sm" onClick={handleDownloadBackupCodes} className="text-xs text-muted-foreground hover:text-foreground">
                         <Download className="mr-1 h-3 w-3" /> Download
                       </Button>
                     </div>
                   </div>
                   {!showBackupCodes ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowBackupCodes(true)}
-                      className="text-xs"
-                    >
+                    <Button variant="outline" size="sm" onClick={() => setShowBackupCodes(true)} className="text-xs">
                       <Eye className="mr-1 h-3 w-3" /> Show Backup Codes
                     </Button>
                   ) : (
-                    <div className="grid grid-cols-2 gap-2 p-4 rounded-lg border border-border/30 bg-zinc-950/50">
+                    <div className="grid grid-cols-2 gap-2 p-4 rounded-lg border bg-muted">
                       {backupCodes.map((code, i) => (
-                        <code key={i} className="text-sm font-mono text-zinc-300 text-center py-1">
-                          {code}
-                        </code>
+                        <code key={i} className="text-sm font-mono text-center py-1">{code}</code>
                       ))}
                     </div>
                   )}
-                  <p className="text-xs text-yellow-400/80">
-                    Store these safely. They can be used to access your account if you lose your authenticator device.
-                  </p>
+                  <p className="text-xs text-warning">Store these safely. They can be used to access your account if you lose your authenticator device.</p>
                 </div>
               )}
 
-              {/* Verify TOTP */}
               {!showVerification ? (
-                <Button
-                  onClick={() => setShowVerification(true)}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
-                >
+                <Button onClick={() => setShowVerification(true)} className="w-full">
                   <CheckCircle2 className="mr-2 h-4 w-4" /> I&apos;ve Scanned the Code — Verify
                 </Button>
               ) : (
                 <form onSubmit={handleVerify2FA} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="verify-code" className="text-zinc-300">Enter 6-Digit Code</Label>
-                    <Input
-                      id="verify-code"
-                      type="text"
-                      maxLength={6}
-                      pattern="[0-9]*"
-                      inputMode="numeric"
-                      placeholder="000000"
-                      className="text-center tracking-[0.75em] text-xl font-mono border-border bg-zinc-950/30 h-12"
-                      value={verificationCode}
-                      onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ""))}
-                      required
-                      autoFocus
-                    />
+                    <Label htmlFor="verify-code">Enter 6-Digit Code</Label>
+                    <Input id="verify-code" type="text" maxLength={6} pattern="[0-9]*" inputMode="numeric" placeholder="000000" className="text-center tracking-[0.75em] text-xl font-mono h-12" value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ""))} required autoFocus />
                   </div>
-                  <Button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+                  <Button type="submit" disabled={loading} className="w-full">
                     {loading ? "Verifying..." : "Complete 2FA Setup"}
                   </Button>
                 </form>
@@ -780,26 +606,13 @@ function SecurityTab({ session }: { session: object | null | undefined }) {
             </div>
           )}
 
-          {/* Disable 2FA */}
           {twoFactorEnabled && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="disable-password" className="text-zinc-300">Password to Disable 2FA</Label>
-                <Input
-                  id="disable-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="border-border bg-zinc-950/30"
-                  placeholder="Enter your password"
-                />
+                <Label htmlFor="disable-password">Password to Disable 2FA</Label>
+                <Input id="disable-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" />
               </div>
-              <Button
-                onClick={handleDisable2FA}
-                disabled={loading}
-                variant="destructive"
-                className="bg-red-600/20 text-red-400 hover:bg-red-600/30 border border-red-500/20"
-              >
+              <Button onClick={handleDisable2FA} disabled={loading} variant="destructive">
                 {loading ? "Disabling..." : "Disable 2FA"}
               </Button>
             </div>
