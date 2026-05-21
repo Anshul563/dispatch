@@ -1,18 +1,18 @@
-import { db } from "@/db";
+"use client"
 
-interface PortalLayoutProps {
-  children: React.ReactNode;
-  params: Promise<{ agencySlug: string }>;
-}
+import { use } from "react"
+import { PortalProvider, PortalLayout } from "@/lib/portal-context"
 
-export default async function PortalLayout({ children, params }: PortalLayoutProps) {
-  const { agencySlug } = await params;
-
-  const org = await db.query.organization.findFirst({
-    where: (table, { eq }) => eq(table.slug, agencySlug),
-  });
-
+export default function PortalRouteLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode
+  params: Promise<{ agencySlug: string }>
+}) {
   return (
-    <div className="min-h-screen bg-background text-foreground">{children}</div>
-  );
+    <PortalProvider params={params}>
+      <PortalLayout>{children}</PortalLayout>
+    </PortalProvider>
+  )
 }

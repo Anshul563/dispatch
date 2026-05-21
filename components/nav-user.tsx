@@ -22,7 +22,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { ChevronsUpDownIcon, BadgeCheckIcon, LogOutIcon } from "lucide-react"
+import { ChevronsUpDown, BadgeCheck, LogOut } from "lucide-react"
 
 export function NavUser({
   user,
@@ -76,7 +76,7 @@ export function NavUser({
                 <span className="truncate font-semibold">{user.name}</span>
                 <span className="truncate text-xs text-muted-foreground">{user.email}</span>
               </div>
-              <ChevronsUpDownIcon className="ml-auto size-4" />
+              <ChevronsUpDown className="ml-auto size-4" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -103,7 +103,7 @@ export function NavUser({
                 onClick={() => router.push("/dashboard/profile")}
                 className="gap-2 p-2 cursor-pointer"
               >
-                <BadgeCheckIcon className="size-4" />
+                <BadgeCheck className="size-4" />
                 Profile & Security
               </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -112,7 +112,7 @@ export function NavUser({
               onClick={handleLogout}
               className="gap-2 p-2 text-destructive hover:bg-destructive/10 cursor-pointer"
             >
-              <LogOutIcon className="size-4" />
+              <LogOut className="size-4" />
               Log out
             </DropdownMenuItem>
           </DropdownMenuContent>
