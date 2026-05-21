@@ -34,7 +34,24 @@ export const auth = betterAuth({
   },
 
   emailAndPassword: {
-    enabled: true, // For Agency Staff logins
+    enabled: true,
+    sendResetPassword: async ({ user, url, token }) => {
+      const baseURL = process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000"
+      const resetUrl = `${baseURL.replace(/\/$/, "")}/reset-password?token=${token}&email=${encodeURIComponent(user.email)}`
+      await sendMail({
+        to: user.email,
+        subject: "Reset Your Dispatch Password",
+        html: `
+          <div style="font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px 24px; background: #0a0a0b; color: #e4e4e7; border-radius: 12px;">
+            <h2 style="margin: 0 0 8px; font-size: 20px; color: #fafafa;">Password Reset</h2>
+            <p style="margin: 0 0 24px; font-size: 14px; color: #a1a1aa;">Click the button below to reset your password. This link expires in 10 minutes.</p>
+            <a href="${resetUrl}" style="display: inline-block; padding: 12px 28px; background: #fafafa; color: #0a0a0b; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">Reset Password</a>
+            <p style="margin: 24px 0 0; font-size: 12px; color: #52525b;">If you did not request this, you can safely ignore this email.</p>
+          </div>
+        `,
+        text: `Reset your password: ${resetUrl}`,
+      })
+    },
   },
 
   plugins: [
