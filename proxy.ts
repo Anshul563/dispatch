@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getSessionCookie } from "better-auth/cookies"
+import { getSessionCookie } from "better-auth/cookies";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hostname = request.headers.get("host") || "";
 
@@ -27,7 +27,7 @@ export async function middleware(request: NextRequest) {
   const isApi = pathname.startsWith("/api");
   const isNextStatic = pathname.startsWith("/_next") || pathname.includes(".");
   const excludedPaths = ["/login", "/register", "/dashboard", "/two-factor", "/super-admin", "/api"];
-  const isExcluded = excludedPaths.some(p => pathname.startsWith(p));
+  const isExcluded = excludedPaths.some((p) => pathname.startsWith(p));
 
   if (subdomain && !isApi && !isNextStatic && !isExcluded) {
     // Rewrite path to client portal dynamic route
@@ -60,7 +60,7 @@ export async function middleware(request: NextRequest) {
         return NextResponse.redirect(new URL("/dashboard", request.url));
       }
     } catch (error) {
-      console.error("Middleware Auth Page Verification Failure:", error);
+      console.error("Proxy Auth Page Verification Failure:", error);
     }
   }
 
@@ -81,14 +81,14 @@ export async function middleware(request: NextRequest) {
         return NextResponse.redirect(new URL("/dashboard/client-portal", request.url));
       }
     } catch (error) {
-      console.error("Middleware Auth Verification Failure:", error);
+      console.error("Proxy Auth Verification Failure:", error);
     }
   }
 
   return NextResponse.next();
 }
 
-// Ensure middleware runs only on application and auth routes, skipping static assets
+// Ensure proxy runs only on application and auth routes, skipping static assets
 export const config = {
   matcher: [
     "/((?!api|_next/static|_next/image|favicon.ico|.*\\..*|$).*)",

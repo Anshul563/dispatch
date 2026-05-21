@@ -100,11 +100,11 @@ export function NavUser({
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem 
-                onClick={() => router.push("/dashboard/settings")}
+                onClick={() => router.push("/dashboard/profile")}
                 className="gap-2 p-2 cursor-pointer"
               >
                 <BadgeCheckIcon className="size-4" />
-                Settings
+                Profile & Security
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

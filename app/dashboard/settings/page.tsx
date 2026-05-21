@@ -45,15 +45,21 @@ export default function AgencySettingsPage() {
     setInviteStatus("");
     try {
       // Better-Auth Core Native Invitation Pipeline
-      await authClient.organization.inviteMember({
+      const result = await authClient.organization.inviteMember({
         email: clientEmail,
         role: "client", // Custom restricted portal scope role
+        resend: true,
       });
+
+      if (result.error) {
+        throw new Error(result.error.message || "Invitation request rejected.");
+      }
+
       setInviteStatus(`Secure workspace invitation dispatched to ${clientEmail}`);
       setClientEmail("");
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Better-Auth internal organization invitation error:", err);
-      setInviteStatus("Failed to send invitation. Check admin configurations.");
+      setInviteStatus(err instanceof Error ? err.message : "Failed to send invitation. Check admin configurations.");
     } finally {
       setLoading(false);
     }

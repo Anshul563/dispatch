@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { LayoutDashboard, Sliders, Lock, CheckCircle2, CreditCard, ShieldAlert } from "lucide-react"
+import { LayoutDashboard, Sliders, Lock, CheckCircle2, CreditCard, ShieldAlert, UserCircle, Users } from "lucide-react"
 import { NavMain } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
 import { TeamSwitcher } from "@/components/team-switcher"
@@ -51,6 +51,16 @@ export function AppSidebar({ user, activeOrgId, organizations, ...props }: AppSi
       title: "Billing",
       url: "/dashboard/billing",
       icon: <CreditCard className="size-4" />,
+    },
+    {
+      title: "Profile",
+      url: "/dashboard/profile",
+      icon: <UserCircle className="size-4" />,
+    },
+    {
+      title: "Teams",
+      url: "/dashboard/team",
+      icon: <Users className="size-4" />,
     },
     {
       title: "Settings",

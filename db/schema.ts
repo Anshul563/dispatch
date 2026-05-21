@@ -143,6 +143,64 @@ export const invitation = pgTable(
   ],
 );
 
+export const twoFactor = pgTable(
+  "twoFactor",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    verified: boolean("verified").default(false).notNull(),
+  },
+  (table) => [
+    index("twoFactor_userId_idx").on(table.userId),
+  ],
+);
+
+// ==========================================
+// 2b. BETTER-AUTH ORGANIZATION TEAMS
+// ==========================================
+
+export const team = pgTable(
+  "team",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("team_organizationId_idx").on(table.organizationId),
+  ],
+);
+
+export const teamMember = pgTable(
+  "teamMember",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull(),
+  },
+  (table) => [
+    index("teamMember_teamId_idx").on(table.teamId),
+    index("teamMember_userId_idx").on(table.userId),
+    index("teamMember_teamId_userId_idx").on(table.teamId, table.userId),
+  ],
+);
+
 
 // ==========================================
 // 3. DISPATCH APPLICATION LOGIC (White-Label Configs)

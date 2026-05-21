@@ -1,84 +1,207 @@
 "use client";
 
-import React, { useState, useEffect, use } from "react";
+import React, { use, useEffect, useMemo, useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { getPortalData, approvePortalMilestone, revealPortalSecret, payPortalInvoice, updatePortalUsername } from "./actions";
+import {
+  approvePortalMilestone,
+  getPortalData,
+  payPortalInvoice,
+  revealPortalSecret,
+  updatePortalUsername,
+} from "./actions";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { 
-  Building2, ShieldCheck, Mail, CheckCircle2, Lock, Eye, EyeOff, 
-  CreditCard, Loader2, Sparkles, Clipboard, ShieldAlert, Check
+import {
+  Activity,
+  Building2,
+  Check,
+  CheckCircle2,
+  Clipboard,
+  CreditCard,
+  Eye,
+  FileCheck2,
+  KeyRound,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
 } from "lucide-react";
+
+type PortalSession = {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    username?: string | null;
+  };
+};
+
+type PortalOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+};
+
+type PortalTenant = {
+  logoUrl?: string | null;
+};
+
+type Milestone = {
+  id: string;
+  title: string;
+  description?: string | null;
+  status: string;
+  progress: number;
+  approvalIp?: string | null;
+};
+
+type Invoice = {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  description?: string | null;
+  dueDate?: Date | string | null;
+};
+
+type Secret = {
+  id: string;
+  name: string;
+  description?: string | null;
+  value: string;
+};
+
+type AuditLog = {
+  id: string;
+  action: string;
+  ipAddress?: string | null;
+  details?: string | null;
+  createdAt: Date | string;
+};
+
+type PortalState = {
+  org: PortalOrganization | null;
+  tenant: PortalTenant | null;
+  milestones: Milestone[];
+  invoices: Invoice[];
+  secrets: Secret[];
+  auditLogs: AuditLog[];
+  session: PortalSession | null;
+};
+
+const emptyPortalState: PortalState = {
+  org: null,
+  tenant: null,
+  milestones: [],
+  invoices: [],
+  secrets: [],
+  auditLogs: [],
+  session: null,
+};
 
 export default function ClientPortal({ params }: { params: Promise<{ agencySlug: string }> }) {
   const { agencySlug } = use(params);
-
-  // States
+  const [portal, setPortal] = useState<PortalState>(emptyPortalState);
   const [loading, setLoading] = useState(true);
-  const [authChecking, setAuthChecking] = useState(true);
-  const [session, setSession] = useState<any>(null);
-  
-  // Dynamic portal configurations
-  const [org, setOrg] = useState<any>(null);
-  const [tenant, setTenant] = useState<any>(null);
-  const [milestonesList, setMilestonesList] = useState<any[]>([]);
-  const [invoicesList, setInvoicesList] = useState<any[]>([]);
-  const [secretsList, setSecretsList] = useState<any[]>([]);
-  const [auditLogsList, setAuditLogsList] = useState<any[]>([]);
-
-  // Sign-in states
   const [emailInput, setEmailInput] = useState("");
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [authError, setAuthError] = useState("");
-
-  // Setup username state
   const [newUsername, setNewUsername] = useState("");
   const [usernameLoading, setUsernameLoading] = useState(false);
-
-  // Step-up secret reveal verification state
   const [revealModalSecretId, setRevealModalSecretId] = useState<string | null>(null);
-  const [revealPasscode, setRevealPasscode] = useState("");
   const [revealError, setRevealError] = useState("");
   const [revealedValue, setRevealedValue] = useState("");
   const [revealing, setRevealing] = useState(false);
-
-  // Stripe Simulation state
-  const [paymentModalInvoice, setPaymentModalInvoice] = useState<any | null>(null);
+  const [paymentModalInvoice, setPaymentModalInvoice] = useState<Invoice | null>(null);
   const [paying, setPaying] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
 
-  // Fetch initial portal data
   const loadPortalData = async () => {
     try {
       const data = await getPortalData(agencySlug);
-      if (data.error) {
-        setAuthError(data.error);
+      if ("error" in data) {
+        setAuthError(data.error || "Organization not found.");
         return;
       }
-      setOrg(data.organization);
-      setTenant(data.tenantSettings);
-      setMilestonesList(data.milestones || []);
-      setInvoicesList(data.invoices || []);
-      setSecretsList(data.secrets || []);
-      setAuditLogsList(data.auditLogs || []);
-      setSession(data.session);
+
+      setPortal({
+        org: data.organization as PortalOrganization,
+        tenant: data.tenantSettings as PortalTenant | null,
+        milestones: data.milestones as Milestone[],
+        invoices: data.invoices as Invoice[],
+        secrets: data.secrets as Secret[],
+        auditLogs: data.auditLogs as AuditLog[],
+        session: data.session as PortalSession | null,
+      });
     } catch (err) {
       console.error(err);
-      setAuthError("Failed to resolve client portal payload.");
+      setAuthError("Failed to load this client portal.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadPortalData();
+    let mounted = true;
+
+    async function load() {
+      try {
+        const data = await getPortalData(agencySlug);
+        if (!mounted) return;
+
+        if ("error" in data) {
+          setAuthError(data.error || "Organization not found.");
+          return;
+        }
+
+        setPortal({
+          org: data.organization as PortalOrganization,
+          tenant: data.tenantSettings as PortalTenant | null,
+          milestones: data.milestones as Milestone[],
+          invoices: data.invoices as Invoice[],
+          secrets: data.secrets as Secret[],
+          auditLogs: data.auditLogs as AuditLog[],
+          session: data.session as PortalSession | null,
+        });
+      } catch (err) {
+        if (!mounted) return;
+        console.error(err);
+        setAuthError("Failed to load this client portal.");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+
+    void load();
+
+    return () => {
+      mounted = false;
+    };
   }, [agencySlug]);
 
-  // Sign-in magic link action
-  const handleMagicSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const approvedMilestones = useMemo(
+    () => portal.milestones.filter((milestone) => milestone.status === "approved").length,
+    [portal.milestones],
+  );
+
+  const openInvoiceTotal = useMemo(
+    () =>
+      portal.invoices
+        .filter((invoice) => invoice.status !== "paid")
+        .reduce((sum, invoice) => sum + invoice.amount, 0),
+    [portal.invoices],
+  );
+
+  const pendingMilestones = portal.milestones.length - approvedMilestones;
+  const currentUser = portal.session?.user;
+
+  const handleMagicSignIn = async (event: React.FormEvent) => {
+    event.preventDefault();
     setAuthError("");
     setLoading(true);
 
@@ -89,92 +212,87 @@ export default function ClientPortal({ params }: { params: Promise<{ agencySlug:
       });
 
       if (error) {
-        setAuthError(error.message || "Could not dispatch login link.");
+        setAuthError(error.message || "Could not send the sign-in link.");
       } else {
         setMagicLinkSent(true);
       }
     } catch (err) {
-      setAuthError("An unexpected system exception occurred.");
       console.error(err);
+      setAuthError("An unexpected sign-in error occurred.");
     } finally {
       setLoading(false);
     }
   };
 
-  // Profile Username onboarding
-  const handleUsernameSetup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newUsername.trim()) return;
-    setUsernameLoading(true);
+  const handleUsernameSetup = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!newUsername.trim() || !currentUser) return;
 
+    setUsernameLoading(true);
     try {
-      await updatePortalUsername(session.user.id, newUsername.trim());
+      await updatePortalUsername(currentUser.id, newUsername.trim());
       await loadPortalData();
     } catch (err) {
       console.error(err);
-      setAuthError("Could not claim username. Please try a different variant.");
+      setAuthError("Could not claim that username. Try another one.");
     } finally {
       setUsernameLoading(false);
     }
   };
 
-  // Milestone Approval action
   const handleApproveMilestone = async (milestoneId: string) => {
-    try {
-      // client-side extraction of simulated client properties
-      const ip = "127.0.0.1"; 
-      const ua = navigator.userAgent;
+    if (!portal.org) return;
 
-      await approvePortalMilestone(milestoneId, org.id, ip, ua);
+    try {
+      await approvePortalMilestone(milestoneId, portal.org.id, "127.0.0.1", navigator.userAgent);
       await loadPortalData();
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Step-up secret decrypt action
   const handleRequestReveal = (secretId: string) => {
     setRevealModalSecretId(secretId);
-    setRevealPasscode("");
     setRevealError("");
     setRevealedValue("");
   };
 
-  const handleConfirmReveal = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmReveal = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!portal.org || !revealModalSecretId) return;
+
     setRevealing(true);
     setRevealError("");
 
     try {
-      const ip = "127.0.0.1";
-      const ua = navigator.userAgent;
-
-      const { decryptedValue } = await revealPortalSecret(revealModalSecretId!, org.id, ip, ua);
+      const { decryptedValue } = await revealPortalSecret(
+        revealModalSecretId,
+        portal.org.id,
+        "127.0.0.1",
+        navigator.userAgent,
+      );
       setRevealedValue(decryptedValue);
-      await loadPortalData(); // reload log events
-    } catch (err: any) {
-      setRevealError(err.message || "Verification authorization failed.");
+      await loadPortalData();
+    } catch (err) {
+      setRevealError(err instanceof Error ? err.message : "Secret reveal failed.");
     } finally {
       setRevealing(false);
     }
   };
 
-  // Stripe checkout payment simulation
   const handlePayInvoice = async () => {
-    if (!paymentModalInvoice) return;
+    if (!portal.org || !paymentModalInvoice) return;
+
     setPaying(true);
     setPaymentSuccess(false);
 
     try {
-      const ip = "127.0.0.1";
-      const ua = navigator.userAgent;
-
-      await payPortalInvoice(paymentModalInvoice.id, org.id, ip, ua);
+      await payPortalInvoice(paymentModalInvoice.id, portal.org.id, "127.0.0.1", navigator.userAgent);
       setPaymentSuccess(true);
-      setTimeout(async () => {
+      window.setTimeout(() => {
         setPaymentModalInvoice(null);
-        await loadPortalData();
-      }, 1500);
+        void loadPortalData();
+      }, 1200);
     } catch (err) {
       console.error(err);
     } finally {
@@ -189,510 +307,536 @@ export default function ClientPortal({ params }: { params: Promise<{ agencySlug:
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 text-zinc-400">
-        <Loader2 className="h-8 w-8 animate-spin text-zinc-600 mb-4" />
-        <span className="text-sm font-mono tracking-wider">Synchronizing secure client portal context...</span>
+      <div className="flex min-h-screen items-center justify-center px-6">
+        <div className="flex items-center gap-3 rounded-md border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-sm text-zinc-300">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          Loading secure portal
+        </div>
       </div>
     );
   }
 
-  // LOGIN SCREEN (White-labeled)
-  if (!session) {
+  if (!portal.session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-50 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(24,24,27,0.8)_0%,rgba(9,9,11,1)_100%)]" />
-
-        <Card className="relative z-10 w-full max-w-md border-border/40 bg-card/25 backdrop-blur-xl">
-          <CardHeader className="space-y-1 text-center">
-            {tenant?.logoUrl ? (
-              <div className="flex justify-center pb-3">
-                <img src={tenant.logoUrl} alt="Logo" className="h-10 w-auto object-contain" />
-              </div>
-            ) : (
-              <div className="flex justify-center pb-2">
-                <div className="rounded-xl bg-zinc-900/80 p-2.5 text-zinc-100 ring-1 ring-border/50">
-                  <Building2 className="h-6 w-6" />
-                </div>
-              </div>
-            )}
-            <CardTitle className="text-2xl font-semibold tracking-tight text-zinc-100">
-              {org?.name || "Client Gateway"}
-            </CardTitle>
-            <CardDescription className="text-zinc-400">
-              Enter your email to request a secure passwordless login token
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent>
-            {authError && (
-              <div className="mb-4 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-center text-xs text-red-400 animate-in fade-in-50 duration-200">
-                ⚠️ {authError}
-              </div>
-            )}
-
-            {magicLinkSent ? (
-              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4 text-center text-sm text-emerald-400 animate-in fade-in-50 duration-300">
-                ⚡ Login token sent! Check your inbox to sign in securely.
-              </div>
-            ) : (
-              <form onSubmit={handleMagicSignIn} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="client-portal-email" className="text-zinc-300">Email Address</Label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-3 h-4 w-4 text-zinc-500" />
-                    <Input
-                      id="client-portal-email"
-                      type="email"
-                      placeholder="name@company.com"
-                      className="pl-10 border-border bg-zinc-950/20 text-zinc-100 focus-visible:border-b-primary"
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-                <Button type="submit" className="w-full bg-zinc-100 text-zinc-950 hover:bg-zinc-200 transition-all active:translate-y-px font-semibold uppercase tracking-wider text-xs h-10">
-                  Request Passwordless Link
-                </Button>
-              </form>
-            )}
-          </CardContent>
-          
-          <CardFooter className="justify-center border-t border-border/20 py-4">
-            <p className="text-xs text-zinc-500">
-              Secure client authentication gateway
+      <main className="grid min-h-screen lg:grid-cols-[1.1fr_0.9fr]">
+        <section className="flex min-h-[42vh] flex-col justify-between bg-zinc-100 px-6 py-8 text-zinc-950 sm:px-10 lg:min-h-screen">
+          <LogoLockup orgName={portal.org?.name} logoUrl={portal.tenant?.logoUrl} dark={false} />
+          <div className="max-w-2xl space-y-5 py-12">
+            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-zinc-500">Client approval portal</p>
+            <h1 className="text-4xl font-semibold leading-tight tracking-normal sm:text-5xl">
+              Review work, approve milestones, and manage secure handoff.
+            </h1>
+            <p className="max-w-xl text-base leading-7 text-zinc-600">
+              Sign in with your email to view deliverables, outstanding invoices, shared credentials, and the audit trail for this workspace.
             </p>
-          </CardFooter>
-        </Card>
-      </div>
+          </div>
+          <div className="grid gap-3 text-sm text-zinc-600 sm:grid-cols-3">
+            <MetricPill icon={<FileCheck2 className="h-4 w-4" />} label={`${portal.milestones.length} deliverables`} />
+            <MetricPill icon={<CreditCard className="h-4 w-4" />} label={`${portal.invoices.length} invoices`} />
+            <MetricPill icon={<KeyRound className="h-4 w-4" />} label={`${portal.secrets.length} vault items`} />
+          </div>
+        </section>
+
+        <section className="flex items-center justify-center px-6 py-10">
+          <Card className="w-full max-w-md border-zinc-800 bg-zinc-900/70">
+            <CardHeader>
+              <CardTitle className="text-xl text-zinc-50">Request access link</CardTitle>
+              <CardDescription className="text-zinc-400">
+                We will email a one-time sign-in link to your client address.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {authError && <Notice tone="error">{authError}</Notice>}
+              {magicLinkSent ? (
+                <Notice tone="success">Sign-in link sent. Check your inbox to continue.</Notice>
+              ) : (
+                <form onSubmit={handleMagicSignIn} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="client-portal-email" className="text-zinc-300">
+                      Email address
+                    </Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-3 h-4 w-4 text-zinc-500" />
+                      <Input
+                        id="client-portal-email"
+                        type="email"
+                        placeholder="name@company.com"
+                        className="h-11 border-zinc-700 bg-zinc-950/60 pl-10 text-zinc-100"
+                        value={emailInput}
+                        onChange={(event) => setEmailInput(event.target.value)}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <Button type="submit" className="h-11 w-full bg-primary text-primary-foreground">
+                    Send sign-in link
+                  </Button>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+      </main>
     );
   }
 
-  // FIRST TIME LOGIN USERNAME ONBOARDING
-  if (!session.user.username) {
+  if (!currentUser?.username) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 text-zinc-50 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(24,24,27,0.8)_0%,rgba(9,9,11,1)_100%)]" />
-
-        <Card className="relative z-10 w-full max-w-md border-border/40 bg-card/25 backdrop-blur-xl">
-          <CardHeader className="space-y-1 text-center">
-            <div className="flex justify-center pb-2">
-              <div className="rounded-xl bg-zinc-900/80 p-2.5 text-zinc-100 ring-1 ring-border/50">
-                <Sparkles className="h-6 w-6" />
-              </div>
+      <main className="flex min-h-screen items-center justify-center px-6 py-10">
+        <Card className="w-full max-w-md border-zinc-800 bg-zinc-900/70">
+          <CardHeader>
+            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Sparkles className="h-5 w-5" />
             </div>
-            <CardTitle className="text-xl font-semibold tracking-tight text-zinc-100">
-              Claim Your Portal Profile
-            </CardTitle>
+            <CardTitle className="text-xl text-zinc-50">Create your portal handle</CardTitle>
             <CardDescription className="text-zinc-400">
-              Select a unique username for system collaboration and mention tags.
+              This name appears on approvals and audit entries.
             </CardDescription>
           </CardHeader>
-
           <CardContent>
+            {authError && <Notice tone="error">{authError}</Notice>}
             <form onSubmit={handleUsernameSetup} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="new-username" className="text-zinc-300">Choose Username</Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-sm text-zinc-500 font-mono">@</span>
-                  <Input
-                    id="new-username"
-                    type="text"
-                    placeholder="ansh_design"
-                    className="pl-8 border-border bg-zinc-950/20 text-zinc-100 focus-visible:border-b-primary font-mono"
-                    value={newUsername}
-                    onChange={(e) => setNewUsername(e.target.value)}
-                    required
-                  />
-                </div>
+                <Label htmlFor="new-username" className="text-zinc-300">
+                  Username
+                </Label>
+                <Input
+                  id="new-username"
+                  type="text"
+                  placeholder="client_ops"
+                  className="h-11 border-zinc-700 bg-zinc-950/60 text-zinc-100"
+                  value={newUsername}
+                  onChange={(event) => setNewUsername(event.target.value)}
+                  required
+                />
               </div>
-              <Button type="submit" disabled={usernameLoading} className="w-full bg-zinc-100 text-zinc-950 hover:bg-zinc-200 transition-all active:translate-y-px font-semibold uppercase tracking-wider text-xs h-10">
-                {usernameLoading ? "Registering Username..." : "Complete Profile Setup"}
+              <Button type="submit" disabled={usernameLoading} className="h-11 w-full bg-primary text-primary-foreground">
+                {usernameLoading ? "Saving profile" : "Continue"}
               </Button>
             </form>
           </CardContent>
         </Card>
-      </div>
+      </main>
     );
   }
 
-  // AUTHENTICATED PORTAL VIEW
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-6 md:p-12 relative overflow-hidden">
-      {/* Background glassmorphic radial layout */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(24,24,27,0.4)_0%,rgba(9,9,11,1)_100%)]" />
-
-      {/* HEADER SECTION */}
-      <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center border-b border-border/20 pb-6 mb-8 gap-4">
-        <div className="flex items-center gap-3">
-          {tenant?.logoUrl ? (
-            <img src={tenant.logoUrl} alt="Logo" className="h-10 w-auto object-contain" />
-          ) : (
-            <div className="rounded-xl bg-zinc-900/80 p-2 text-zinc-100 ring-1 ring-border/50">
-              <Building2 className="h-5 w-5" />
+    <main className="min-h-screen">
+      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <LogoLockup orgName={portal.org?.name} logoUrl={portal.tenant?.logoUrl} dark />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="rounded-md border border-zinc-800 px-3 py-2 text-right">
+              <p className="text-[11px] uppercase tracking-[0.16em] text-zinc-500">Signed in</p>
+              <p className="text-sm font-medium text-zinc-200">@{currentUser.username}</p>
             </div>
-          )}
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-zinc-100">{org?.name}</h1>
-            <p className="text-xs text-zinc-400 font-mono">White-Label Partner Workspace</p>
+            <Button onClick={handleSignOut} variant="outline" className="h-10 border-zinc-700 text-zinc-200">
+              <LogOut className="mr-2 h-4 w-4" />
+              Sign out
+            </Button>
           </div>
         </div>
+      </header>
 
-        <div className="flex items-center gap-4 bg-zinc-900/40 p-2 rounded-xl border border-border/20 backdrop-blur-md">
-          <div className="text-right">
-            <p className="text-xs text-zinc-400">Signed in as</p>
-            <p className="text-sm font-semibold text-zinc-200">@{session.user.username}</p>
-          </div>
-          <Button onClick={handleSignOut} variant="outline" className="text-xs h-8 border-border/40 hover:bg-zinc-900">
-            Sign Out
-          </Button>
-        </div>
-      </div>
-
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* COL 1: MILESTONES / DELIVERABLES */}
-        <div className="lg:col-span-2 space-y-6">
-          <h2 className="text-lg font-semibold tracking-tight text-zinc-200 flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-primary" /> Deliverables & Approval Milestones
-          </h2>
-
+      <section className="border-b border-zinc-800 bg-zinc-900/40">
+        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_360px]">
           <div className="space-y-4">
-            {milestonesList.length === 0 ? (
-              <Card className="border-border/30 bg-card/10 p-6 text-center text-zinc-500 text-sm">
-                No project deliverables have been initiated yet.
-              </Card>
+            <p className="text-sm font-medium uppercase tracking-[0.2em] text-primary">Client workspace</p>
+            <h1 className="max-w-3xl text-3xl font-semibold tracking-normal text-zinc-50 sm:text-4xl">
+              {portal.org?.name || "Portal"} project command center
+            </h1>
+            <p className="max-w-2xl text-sm leading-6 text-zinc-400">
+              Track deliverables, approve completed work, settle invoices, and reveal shared credentials with every action written to the ledger.
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
+            <Stat label="Pending" value={pendingMilestones.toString()} icon={<Activity className="h-4 w-4" />} />
+            <Stat label="Approved" value={approvedMilestones.toString()} icon={<CheckCircle2 className="h-4 w-4" />} />
+            <Stat label="Open due" value={formatMoney(openInvoiceTotal)} icon={<CreditCard className="h-4 w-4" />} />
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="space-y-6">
+          <SectionHeader title="Deliverables" detail={`${portal.milestones.length} total`} icon={<FileCheck2 className="h-4 w-4" />} />
+          <div className="space-y-3">
+            {portal.milestones.length === 0 ? (
+              <EmptyState title="No deliverables yet" detail="Your agency has not published project milestones for review." />
             ) : (
-              milestonesList.map((ms) => (
-                <Card key={ms.id} className="border-border/30 bg-card/20 backdrop-blur-md relative overflow-hidden transition-all hover:border-border/60">
-                  <CardHeader className="pb-3">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-base text-zinc-100">{ms.title}</CardTitle>
-                        <CardDescription className="text-xs text-zinc-400 mt-1">{ms.description}</CardDescription>
-                      </div>
-                      <div>
-                        {ms.status === "approved" ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-500/20">
-                            Approved
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-400 border border-amber-500/20">
-                            Awaiting Sign-off
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pb-4">
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-xs text-zinc-400">
-                        <span>Milestone Progress</span>
-                        <span>{ms.progress}%</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-zinc-900 rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-primary transition-all duration-500" 
-                          style={{ width: `${ms.progress}%` }} 
-                        />
-                      </div>
-                    </div>
-                  </CardContent>
-                  <CardFooter className="bg-zinc-950/20 border-t border-border/20 px-6 py-3 flex justify-between items-center text-xs">
-                    {ms.status === "approved" ? (
-                      <div className="text-zinc-500 flex flex-wrap gap-x-2">
-                        <span>Signed by @{session.user.username}</span>
-                        <span>•</span>
-                        <span>IP: {ms.approvalIp}</span>
-                      </div>
-                    ) : (
-                      <>
-                        <span className="text-zinc-500">Authorized client sign-off requested</span>
-                        <Button 
-                          onClick={() => handleApproveMilestone(ms.id)}
-                          className="bg-primary text-primary-foreground hover:opacity-90 h-8 px-4 text-xs font-semibold"
-                        >
-                          Sign-Off Milestone
-                        </Button>
-                      </>
-                    )}
-                  </CardFooter>
-                </Card>
+              portal.milestones.map((milestone) => (
+                <MilestoneRow
+                  key={milestone.id}
+                  milestone={milestone}
+                  username={currentUser.username || currentUser.name}
+                  onApprove={() => handleApproveMilestone(milestone.id)}
+                />
               ))
             )}
           </div>
-        </div>
 
-        {/* COL 2: BILLING & VAULT SECRETS */}
-        <div className="space-y-8">
-          
-          {/* SECURE VAULT */}
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold tracking-tight text-zinc-200 flex items-center gap-2">
-              <Lock className="h-5 w-5 text-primary" /> Credentials & Secret Vault
-            </h2>
-            <Card className="border-border/30 bg-card/25 backdrop-blur-md">
-              <CardContent className="p-4 space-y-3">
-                {secretsList.length === 0 ? (
-                  <p className="text-zinc-500 text-xs text-center py-4">No secure credentials uploaded.</p>
-                ) : (
-                  secretsList.map((sec) => (
-                    <div key={sec.id} className="p-3 bg-zinc-950/40 rounded-xl border border-border/20 flex justify-between items-center gap-2">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-zinc-200 truncate">{sec.name}</p>
-                        <p className="text-xs text-zinc-500 truncate">{sec.description}</p>
-                      </div>
-                      <Button 
-                        onClick={() => handleRequestReveal(sec.id)}
-                        variant="outline" 
-                        className="h-8 px-3 border-border/40 hover:bg-zinc-900 text-xs text-zinc-300"
-                      >
-                        <Eye className="h-3.5 w-3.5 mr-1.5" /> Reveal
-                      </Button>
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
+          <SectionHeader title="Security ledger" detail={`${portal.auditLogs.length} events`} icon={<ShieldCheck className="h-4 w-4" />} />
+          <AuditTable logs={portal.auditLogs} />
+        </section>
+
+        <aside className="space-y-6">
+          <SectionHeader title="Invoices" detail={formatMoney(openInvoiceTotal)} icon={<CreditCard className="h-4 w-4" />} />
+          <div className="space-y-3">
+            {portal.invoices.length === 0 ? (
+              <EmptyState title="No invoices" detail="Nothing is due right now." compact />
+            ) : (
+              portal.invoices.map((invoice) => (
+                <InvoiceCard
+                  key={invoice.id}
+                  invoice={invoice}
+                  onPay={() => {
+                    setPaymentModalInvoice(invoice);
+                    setPaymentSuccess(false);
+                  }}
+                />
+              ))
+            )}
           </div>
 
-          {/* BILLING MODULE */}
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold tracking-tight text-zinc-200 flex items-center gap-2">
-              <CreditCard className="h-5 w-5 text-primary" /> Outstanding Payments
-            </h2>
-            <div className="space-y-3">
-              {invoicesList.length === 0 ? (
-                <Card className="border-border/30 bg-card/25 p-6 text-center text-zinc-500 text-xs">
-                  No invoices are currently listed.
-                </Card>
-              ) : (
-                invoicesList.map((inv) => (
-                  <Card key={inv.id} className="border-border/30 bg-card/25 backdrop-blur-md">
-                    <CardContent className="p-4 flex justify-between items-center">
-                      <div>
-                        <p className="text-sm font-bold text-zinc-100">${(inv.amount / 100).toFixed(2)} {inv.currency}</p>
-                        <p className="text-xs text-zinc-400 mt-0.5">{inv.description}</p>
-                        {inv.dueDate && (
-                          <p className="text-[10px] text-zinc-500 mt-1">Due: {new Date(inv.dueDate).toLocaleDateString()}</p>
-                        )}
-                      </div>
-                      <div>
-                        {inv.status === "paid" ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-400 border border-emerald-500/20">
-                            Paid
-                          </span>
-                        ) : (
-                          <Button 
-                            onClick={() => {
-                              setPaymentModalInvoice(inv);
-                              setPaymentSuccess(false);
-                            }}
-                            className="bg-zinc-100 text-zinc-950 hover:bg-zinc-200 h-8 px-3 text-xs font-semibold"
-                          >
-                            Pay
-                          </Button>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))
-              )}
-            </div>
+          <SectionHeader title="Vault" detail={`${portal.secrets.length} items`} icon={<Lock className="h-4 w-4" />} />
+          <div className="space-y-3">
+            {portal.secrets.length === 0 ? (
+              <EmptyState title="Vault empty" detail="Shared credentials will appear here." compact />
+            ) : (
+              portal.secrets.map((secret) => (
+                <SecretCard key={secret.id} secret={secret} onReveal={() => handleRequestReveal(secret.id)} />
+              ))
+            )}
           </div>
-        </div>
+        </aside>
       </div>
 
-      {/* IMMUTABLE AUDIT LOG */}
-      <div className="relative z-10 mt-12 border-t border-border/20 pt-8">
-        <h2 className="text-lg font-semibold tracking-tight text-zinc-200 mb-4 flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-emerald-400" /> Platform Security Ledger (Audit Trails)
-        </h2>
-        <Card className="border-border/30 bg-zinc-900/15 backdrop-blur-md">
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-mono text-zinc-400">
-                <thead className="bg-zinc-950/40 text-zinc-300 border-b border-border/20">
-                  <tr>
-                    <th className="p-3">Event Action</th>
-                    <th className="p-3">IP Address</th>
-                    <th className="p-3">Timestamp</th>
-                    <th className="p-3">Audit Details</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/10">
-                  {auditLogsList.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="p-4 text-center text-zinc-600">No cryptographic ledger entries yet.</td>
-                    </tr>
-                  ) : (
-                    auditLogsList.map((log) => {
-                      const detailsObj = JSON.parse(log.details || "{}");
-                      return (
-                        <tr key={log.id} className="hover:bg-zinc-900/20">
-                          <td className="p-3 text-zinc-200 font-semibold">{log.action}</td>
-                          <td className="p-3 text-zinc-400">{log.ipAddress || "System"}</td>
-                          <td className="p-3">{new Date(log.createdAt).toLocaleString()}</td>
-                          <td className="p-3 text-zinc-500 max-w-xs truncate" title={log.details}>
-                            {detailsObj.revealedBy ? `Secret revealed by ${detailsObj.revealedBy}` : detailsObj.milestoneId ? `Milestone Sign-off approved` : `Transaction complete`}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* GHOST BRANDING STRATEGY FOOTER */}
-      <div className="relative z-10 text-center mt-16 pb-4">
-        <p className="text-[10px] text-zinc-600 tracking-wider">
-          Powered securely by <span className="font-semibold text-zinc-500">Dispatch White-Label Portal Network</span>
-        </p>
-      </div>
-
-      {/* STEP-UP VAULT REVEAL MODAL */}
       {revealModalSecretId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <Card className="w-full max-w-md border-border/40 bg-zinc-900 text-zinc-100 ring-1 ring-border/50">
-            <CardHeader className="text-center">
-              <div className="mx-auto rounded-xl bg-zinc-950 p-2 text-zinc-100 ring-1 ring-border/30 w-fit mb-2">
-                <Lock className="h-5 w-5" />
-              </div>
-              <CardTitle className="text-lg font-bold">Step-Up Auth Clearance</CardTitle>
-              <CardDescription className="text-xs text-zinc-400 mt-1">
-                You are accessing restricted credentials. Press the authorization button to log this action in the ledger and display plain text.
+        <ModalShell onClose={() => setRevealModalSecretId(null)}>
+          <Card className="w-full max-w-md border-zinc-800 bg-zinc-900 text-zinc-100">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <KeyRound className="h-5 w-5 text-primary" />
+                Credential reveal
+              </CardTitle>
+              <CardDescription className="text-zinc-400">
+                This access event will be logged with your session identity.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {revealError && (
-                <div className="mb-4 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-400 text-center">
-                  {revealError}
-                </div>
-              )}
-
+              {revealError && <Notice tone="error">{revealError}</Notice>}
               {revealedValue ? (
                 <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label className="text-xs text-zinc-400">Decrypted Credential Secret Value</Label>
-                    <div className="p-3 bg-zinc-950 rounded-lg border border-border/30 font-mono text-sm break-all select-all flex justify-between items-center">
-                      <span>{revealedValue}</span>
-                      <Button 
+                  <div className="rounded-md border border-zinc-800 bg-zinc-950 p-3 font-mono text-sm text-zinc-100">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="break-all">{revealedValue}</span>
+                      <Button
                         onClick={() => navigator.clipboard.writeText(revealedValue)}
-                        variant="ghost" 
-                        className="h-6 w-6 p-0 hover:bg-zinc-900"
+                        variant="ghost"
+                        className="h-8 w-8 shrink-0 p-0"
                         title="Copy to clipboard"
                       >
-                        <Clipboard className="h-3.5 w-3.5 text-zinc-400" />
+                        <Clipboard className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>
-                  <Button 
-                    onClick={() => setRevealModalSecretId(null)}
-                    className="w-full bg-zinc-100 text-zinc-950 hover:bg-zinc-200 h-10 text-xs font-semibold"
-                  >
+                  <Button onClick={() => setRevealModalSecretId(null)} className="w-full bg-primary text-primary-foreground">
                     Done
                   </Button>
                 </div>
               ) : (
                 <form onSubmit={handleConfirmReveal} className="space-y-4">
-                  <div className="rounded-lg border border-yellow-500/10 bg-yellow-500/5 p-3 flex gap-2.5 items-start text-left text-xs text-yellow-500/80 leading-normal">
-                    <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-                    <span>Warning: This reveal will log your current identity, timestamp, and IP address in the immutable system ledger.</span>
+                  <div className="flex gap-3 rounded-md border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-200">
+                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                    <p>Your identity, timestamp, and browser context will be recorded.</p>
                   </div>
-                  <div className="flex gap-3 mt-4">
-                    <Button 
-                      type="button" 
-                      onClick={() => setRevealModalSecretId(null)}
-                      variant="outline" 
-                      className="w-1/2 border-border/40 hover:bg-zinc-950 text-xs"
-                    >
-                      Cancel Access
+                  <div className="grid grid-cols-2 gap-3">
+                    <Button type="button" variant="outline" onClick={() => setRevealModalSecretId(null)} className="border-zinc-700">
+                      Cancel
                     </Button>
-                    <Button 
-                      type="submit" 
-                      disabled={revealing} 
-                      className="w-1/2 bg-zinc-100 text-zinc-950 hover:bg-zinc-200 text-xs font-semibold h-10"
-                    >
-                      {revealing ? "Decrypting..." : "Authorize Reveal"}
+                    <Button type="submit" disabled={revealing} className="bg-primary text-primary-foreground">
+                      {revealing ? "Revealing" : "Reveal"}
                     </Button>
                   </div>
                 </form>
               )}
             </CardContent>
           </Card>
-        </div>
+        </ModalShell>
       )}
 
-      {/* STRIPE PAYMENT SIMULATION MODAL */}
       {paymentModalInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <Card className="w-full max-w-md border-border/40 bg-zinc-900 text-zinc-100 ring-1 ring-border/50">
-            <CardHeader className="text-center pb-2">
-              <div className="mx-auto rounded-full bg-zinc-950 p-2.5 text-zinc-100 ring-1 ring-border/30 w-fit mb-2">
-                <CreditCard className="h-5 w-5" />
-              </div>
-              <CardTitle className="text-lg font-bold">Stripe Payment Gateway</CardTitle>
-              <CardDescription className="text-xs text-zinc-400 mt-1">
-                Settling invoice: <span className="font-semibold text-zinc-200">{paymentModalInvoice.description}</span>
+        <ModalShell onClose={() => setPaymentModalInvoice(null)}>
+          <Card className="w-full max-w-md border-zinc-800 bg-zinc-900 text-zinc-100">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <CreditCard className="h-5 w-5 text-primary" />
+                Settle invoice
+              </CardTitle>
+              <CardDescription className="text-zinc-400">
+                {paymentModalInvoice.description || "Outstanding portal invoice"}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="p-4 bg-zinc-950/60 rounded-xl border border-border/10 text-center">
-                <p className="text-xs text-zinc-500">Amount Due</p>
-                <p className="text-2xl font-black text-zinc-100 mt-1">
-                  ${(paymentModalInvoice.amount / 100).toFixed(2)} {paymentModalInvoice.currency}
-                </p>
+              <div className="rounded-md border border-zinc-800 bg-zinc-950 p-4">
+                <p className="text-xs uppercase tracking-[0.16em] text-zinc-500">Amount due</p>
+                <p className="mt-1 text-3xl font-semibold text-zinc-50">{formatMoney(paymentModalInvoice.amount)}</p>
               </div>
-
               {paymentSuccess ? (
-                <div className="p-4 rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-center text-sm text-emerald-400 flex flex-col items-center gap-2 animate-in zoom-in-95 duration-300">
-                  <Check className="h-6 w-6 p-1 rounded-full bg-emerald-500 text-zinc-950 font-bold" />
-                  <span>Stripe Transaction Approved & Synced!</span>
-                </div>
+                <Notice tone="success">
+                  <span className="inline-flex items-center gap-2">
+                    <Check className="h-4 w-4" />
+                    Payment recorded.
+                  </span>
+                </Notice>
               ) : (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label className="text-xs text-zinc-400">Secure Payment Details</Label>
-                    <div className="p-3 bg-zinc-950 rounded-lg border border-border/30 text-xs font-mono text-zinc-400 flex items-center justify-between">
-                      <span>Simulated Visa •••• 4242</span>
-                      <span className="text-[10px] text-zinc-600 bg-zinc-900 px-2 py-0.5 rounded">DEMO MODE</span>
-                    </div>
-                  </div>
-                  <div className="flex gap-3">
-                    <Button 
-                      onClick={() => setPaymentModalInvoice(null)} 
-                      variant="outline" 
-                      className="w-1/2 border-border/40 hover:bg-zinc-950 text-xs"
-                      disabled={paying}
-                    >
-                      Cancel
-                    </Button>
-                    <Button 
-                      onClick={handlePayInvoice}
-                      disabled={paying}
-                      className="w-1/2 bg-zinc-100 text-zinc-950 hover:bg-zinc-200 text-xs font-semibold h-10 flex items-center justify-center"
-                    >
-                      {paying ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
-                          Processing...
-                        </>
-                      ) : (
-                        `Authorize Payment`
-                      )}
-                    </Button>
-                  </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button type="button" variant="outline" onClick={() => setPaymentModalInvoice(null)} className="border-zinc-700">
+                    Cancel
+                  </Button>
+                  <Button onClick={handlePayInvoice} disabled={paying} className="bg-primary text-primary-foreground">
+                    {paying ? "Processing" : "Pay now"}
+                  </Button>
                 </div>
               )}
             </CardContent>
           </Card>
-        </div>
+        </ModalShell>
       )}
+    </main>
+  );
+}
 
+function LogoLockup({ orgName, logoUrl, dark }: { orgName?: string; logoUrl?: string | null; dark: boolean }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className={`flex h-11 w-11 items-center justify-center overflow-hidden rounded-md ${dark ? "bg-zinc-900" : "bg-white"}`}>
+        {logoUrl ? (
+          <span
+            aria-hidden="true"
+            className="h-full w-full bg-contain bg-center bg-no-repeat"
+            style={{ backgroundImage: `url(${logoUrl})` }}
+          />
+        ) : (
+          <Building2 className={`h-5 w-5 ${dark ? "text-zinc-200" : "text-zinc-700"}`} />
+        )}
+      </div>
+      <div>
+        <p className={`text-sm font-semibold ${dark ? "text-zinc-100" : "text-zinc-900"}`}>{orgName || "Client Portal"}</p>
+        <p className={`text-xs ${dark ? "text-zinc-500" : "text-zinc-500"}`}>Secure workspace</p>
+      </div>
     </div>
   );
+}
+
+function MetricPill({ icon, label }: { icon: React.ReactNode; label: string }) {
+  return (
+    <div className="flex items-center gap-2 rounded-md border border-zinc-300 bg-white/70 px-3 py-2">
+      {icon}
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function Stat({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
+  return (
+    <div className="rounded-md border border-zinc-800 bg-zinc-950/60 p-4">
+      <div className="mb-3 flex items-center justify-between text-zinc-500">
+        <span className="text-xs uppercase tracking-[0.16em]">{label}</span>
+        {icon}
+      </div>
+      <p className="text-2xl font-semibold text-zinc-50">{value}</p>
+    </div>
+  );
+}
+
+function SectionHeader({ title, detail, icon }: { title: string; detail: string; icon: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.18em] text-zinc-400">
+        {icon}
+        {title}
+      </h2>
+      <span className="text-xs text-zinc-500">{detail}</span>
+    </div>
+  );
+}
+
+function MilestoneRow({
+  milestone,
+  username,
+  onApprove,
+}: {
+  milestone: Milestone;
+  username: string;
+  onApprove: () => void;
+}) {
+  const approved = milestone.status === "approved";
+
+  return (
+    <Card className="border-zinc-800 bg-zinc-900/55">
+      <CardContent className="p-4">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_160px] md:items-center">
+          <div className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={approved ? "Approved" : "Awaiting sign-off"} tone={approved ? "success" : "warning"} />
+              <span className="text-xs text-zinc-500">{milestone.progress}% complete</span>
+            </div>
+            <div>
+              <h3 className="truncate text-base font-semibold text-zinc-50">{milestone.title}</h3>
+              <p className="mt-1 text-sm leading-6 text-zinc-400">{milestone.description || "No description provided."}</p>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
+              <div className="h-full rounded-full bg-primary" style={{ width: `${milestone.progress}%` }} />
+            </div>
+            {approved && (
+              <p className="text-xs text-zinc-500">
+                Signed by @{username}
+                {milestone.approvalIp ? ` from ${milestone.approvalIp}` : ""}
+              </p>
+            )}
+          </div>
+          <Button
+            onClick={onApprove}
+            disabled={approved}
+            className={approved ? "bg-zinc-800 text-zinc-400" : "bg-primary text-primary-foreground"}
+          >
+            {approved ? "Complete" : "Approve"}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function InvoiceCard({ invoice, onPay }: { invoice: Invoice; onPay: () => void }) {
+  const paid = invoice.status === "paid";
+
+  return (
+    <Card className="border-zinc-800 bg-zinc-900/55">
+      <CardContent className="space-y-4 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-lg font-semibold text-zinc-50">{formatMoney(invoice.amount)}</p>
+            <p className="mt-1 text-sm text-zinc-400">{invoice.description || "Client invoice"}</p>
+          </div>
+          <StatusBadge status={paid ? "Paid" : "Open"} tone={paid ? "success" : "warning"} />
+        </div>
+        {invoice.dueDate && <p className="text-xs text-zinc-500">Due {new Date(invoice.dueDate).toLocaleDateString()}</p>}
+        {!paid && (
+          <Button onClick={onPay} className="w-full bg-primary text-primary-foreground">
+            Pay invoice
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SecretCard({ secret, onReveal }: { secret: Secret; onReveal: () => void }) {
+  return (
+    <Card className="border-zinc-800 bg-zinc-900/55">
+      <CardContent className="flex items-center justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-zinc-100">{secret.name}</p>
+          <p className="truncate text-xs text-zinc-500">{secret.description || secret.value}</p>
+        </div>
+        <Button onClick={onReveal} variant="outline" className="h-9 border-zinc-700 text-zinc-200">
+          <Eye className="mr-2 h-4 w-4" />
+          Reveal
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AuditTable({ logs }: { logs: AuditLog[] }) {
+  if (logs.length === 0) {
+    return <EmptyState title="No ledger entries" detail="Approvals, reveals, and payments will be recorded here." />;
+  }
+
+  return (
+    <div className="overflow-hidden rounded-md border border-zinc-800">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[680px] text-left text-sm">
+          <thead className="bg-zinc-900 text-xs uppercase tracking-[0.16em] text-zinc-500">
+            <tr>
+              <th className="px-4 py-3 font-medium">Event</th>
+              <th className="px-4 py-3 font-medium">Source</th>
+              <th className="px-4 py-3 font-medium">Time</th>
+              <th className="px-4 py-3 font-medium">Details</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-800 bg-zinc-950/40">
+            {logs.map((log) => (
+              <tr key={log.id}>
+                <td className="px-4 py-3 font-medium text-zinc-200">{log.action}</td>
+                <td className="px-4 py-3 text-zinc-400">{log.ipAddress || "System"}</td>
+                <td className="px-4 py-3 text-zinc-400">{new Date(log.createdAt).toLocaleString()}</td>
+                <td className="max-w-sm truncate px-4 py-3 text-zinc-500">{formatLogDetails(log.details)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ title, detail, compact = false }: { title: string; detail: string; compact?: boolean }) {
+  return (
+    <div className={`rounded-md border border-dashed border-zinc-800 bg-zinc-900/35 text-center ${compact ? "p-4" : "p-8"}`}>
+      <p className="text-sm font-medium text-zinc-300">{title}</p>
+      <p className="mt-1 text-sm text-zinc-500">{detail}</p>
+    </div>
+  );
+}
+
+function StatusBadge({ status, tone }: { status: string; tone: "success" | "warning" }) {
+  const toneClass =
+    tone === "success"
+      ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+      : "border-amber-500/20 bg-amber-500/10 text-amber-300";
+
+  return <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${toneClass}`}>{status}</span>;
+}
+
+function Notice({ children, tone }: { children: React.ReactNode; tone: "error" | "success" }) {
+  const toneClass =
+    tone === "success"
+      ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+      : "border-red-500/20 bg-red-500/10 text-red-300";
+
+  return <div className={`mb-4 rounded-md border p-3 text-sm ${toneClass}`}>{children}</div>;
+}
+
+function ModalShell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+      <div onMouseDown={(event) => event.stopPropagation()}>{children}</div>
+    </div>
+  );
+}
+
+function formatMoney(amount: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(amount / 100);
+}
+
+function formatLogDetails(details?: string | null) {
+  if (!details) return "No details";
+
+  try {
+    const parsed = JSON.parse(details) as Record<string, string>;
+    return parsed.revealedBy
+      ? `Secret revealed by ${parsed.revealedBy}`
+      : parsed.milestoneId
+        ? "Milestone approved"
+        : "Transaction complete";
+  } catch {
+    return details;
+  }
 }

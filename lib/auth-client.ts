@@ -12,6 +12,9 @@ export const authClient = createAuthClient({
         member,
         client,
       },
+      teams: {
+        enabled: true,
+      },
     }),
     magicLinkClient(),
     adminClient(),
